@@ -1442,6 +1442,8 @@
       }
 
       let fitRafId = null;
+      let lastFitW = -1;
+      let lastFitH = -1;
 
       function updateScaleReadout() {
         const pct = Math.round(state.instScale * 100);
@@ -1449,11 +1451,22 @@
         els.btnFontReset.style.opacity = state.instAutoFit ? '0.55' : '1';
       }
 
-      function autoFitInstructions() {
+      function autoFitInstructions(force = false) {
         if (!state.instAutoFit) return;
         if (!state.instructionsMarkdown.trim()) return;
+        const pane = els.rightPane;
         const body = els.instructionsBody;
-        if (!body || body.clientHeight <= 0 || body.clientWidth <= 0) return;
+        if (!pane || !body || body.clientHeight <= 0 || body.clientWidth <= 0) return;
+
+        const w = Math.round(pane.clientWidth);
+        const h = Math.round(pane.clientHeight);
+        if (!force && w === lastFitW && h === lastFitH) return;
+        lastFitW = w;
+        lastFitH = h;
+
+        // Hide scrollbars during measurement so scrollbar width never oscillates clientWidth
+        const prevOverflow = body.style.overflow;
+        body.style.overflow = 'hidden';
 
         let lo = 0.55;
         let hi = 2.4;
@@ -1462,7 +1475,7 @@
         for (let iter = 0; iter < 12; iter++) {
           const mid = (lo + hi) / 2;
           document.documentElement.style.setProperty('--inst-scale', mid.toFixed(3));
-          if (body.scrollHeight <= body.clientHeight + 1 && body.scrollWidth <= body.clientWidth + 1) {
+          if (body.scrollHeight <= body.clientHeight - 2 && body.scrollWidth <= body.clientWidth) {
             best = mid;
             lo = mid;
           } else {
@@ -1470,17 +1483,23 @@
           }
         }
 
-        state.instScale = Math.round(best * 100) / 100;
+        // Floor (never round up) so the final scale never triggers a spurious scrollbar
+        state.instScale = Math.max(0.55, Math.floor(best * 100) / 100);
         document.documentElement.style.setProperty('--inst-scale', String(state.instScale));
+        body.style.overflow = prevOverflow;
         updateScaleReadout();
       }
 
-      function scheduleAutoFit() {
+      function scheduleAutoFit(force = false) {
         if (!state.instAutoFit) return;
+        if (force) {
+          lastFitW = -1;
+          lastFitH = -1;
+        }
         if (fitRafId !== null) cancelAnimationFrame(fitRafId);
         fitRafId = requestAnimationFrame(() => {
           fitRafId = null;
-          autoFitInstructions();
+          autoFitInstructions(force);
         });
       }
 
@@ -1499,7 +1518,7 @@
         els.instructionsBody.replaceChildren();
         if (hasMd) {
           els.instructionsBody.appendChild(renderMarkdownToFragment(state.instructionsMarkdown));
-          scheduleAutoFit();
+          scheduleAutoFit(true);
         }
       }
 
@@ -1513,7 +1532,7 @@
         els.examTitle.textContent = state.title || 'Written Exam';
         document.title = state.title ? `${state.title} — Exam Timer` : 'Exam Timer';
         renderTimer();
-        scheduleAutoFit();
+        scheduleAutoFit(false);
       }
 
       function updateDockButtons() {
@@ -2058,14 +2077,14 @@
       els.btnFontInc.addEventListener('click', () => adjustInstScale(0.1));
       els.btnFontReset.addEventListener('click', () => {
         state.instAutoFit = true;
-        scheduleAutoFit();
+        scheduleAutoFit(true);
         savePrefs();
       });
 
       if (typeof ResizeObserver !== 'undefined') {
-        new ResizeObserver(() => scheduleAutoFit()).observe(els.instructionsBody);
+        new ResizeObserver(() => scheduleAutoFit(false)).observe(els.rightPane);
       } else {
-        window.addEventListener('resize', scheduleAutoFit);
+        window.addEventListener('resize', () => scheduleAutoFit(false));
       }
 
       els.fileInput.addEventListener('change', (e) => {
