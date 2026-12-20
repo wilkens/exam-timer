@@ -15,7 +15,7 @@ indicators:
       - { label: "OCCUPIED", tone: "closed", icon: "lock" }
   - id: submissions
     label: Early Submissions
-    sub: Raise your hand for collection
+    sub: Raise hand
     key: "2"
     states:
       - { label: "OPEN", tone: "ok", icon: "tray" }
