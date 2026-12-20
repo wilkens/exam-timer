@@ -518,8 +518,9 @@
       font-family: var(--font-mono);
       font-size: 0.74rem;
       color: var(--muted);
-      min-width: 40px;
+      min-width: 68px;
       text-align: center;
+      white-space: nowrap;
     }
 
     .instructions-body {
@@ -911,9 +912,9 @@
           </div>
           <div class="inst-controls" aria-label="Instructions display controls">
             <button id="btn-font-dec" type="button" class="mini-btn" title="Smaller text ([)">A−</button>
-            <span id="scale-readout" class="scale-readout tabular-nums">100%</span>
+            <span id="scale-readout" class="scale-readout tabular-nums">Auto</span>
             <button id="btn-font-inc" type="button" class="mini-btn" title="Larger text (])">A+</button>
-            <button id="btn-font-reset" type="button" class="mini-btn" title="Reset text size">Reset</button>
+            <button id="btn-font-reset" type="button" class="mini-btn" title="Re-enable automatic text sizing">Auto</button>
           </div>
         </div>
         <div id="instructions-body" class="instructions-body"></div>
@@ -1088,6 +1089,7 @@
         soundChime: false,
         splitLeftPct: 56,
         instScale: 1.0,
+        instAutoFit: true,
         instructionsTitle: 'Instructions',
         instructionsSource: '',
         instructionsMarkdown: '',
@@ -1159,7 +1161,8 @@
           const p = JSON.parse(raw);
           if (p.theme === 'dark' || p.theme === 'light') state.theme = p.theme;
           if (typeof p.splitLeftPct === 'number') state.splitLeftPct = clamp(p.splitLeftPct, 28, 72);
-          if (typeof p.instScale === 'number') state.instScale = clamp(p.instScale, 0.7, 2.2);
+          if (typeof p.instAutoFit === 'boolean') state.instAutoFit = p.instAutoFit;
+          if (typeof p.instScale === 'number') state.instScale = clamp(p.instScale, 0.55, 2.6);
           if (typeof p.showClock === 'boolean') state.showClock = p.showClock;
           if (typeof p.soundChime === 'boolean') state.soundChime = p.soundChime;
         } catch (_) {}
@@ -1171,6 +1174,7 @@
             theme: state.theme,
             splitLeftPct: state.splitLeftPct,
             instScale: state.instScale,
+            instAutoFit: state.instAutoFit,
             showClock: state.showClock,
             soundChime: state.soundChime
           }));
@@ -1338,7 +1342,7 @@
         els.timerPct.textContent = `${pct}% left`;
 
         if (rem <= 0) {
-          els.timerStatusText.textContent = 'Time Up — Pencils Down';
+          els.timerStatusText.textContent = 'Time Up — Pens Down';
           els.timerCard.classList.add('time-up');
         } else if (state.running) {
           els.timerStatusText.textContent = 'In Progress';
@@ -1437,6 +1441,49 @@
         renderIndicators();
       }
 
+      let fitRafId = null;
+
+      function updateScaleReadout() {
+        const pct = Math.round(state.instScale * 100);
+        els.scaleReadout.textContent = state.instAutoFit ? `Auto ${pct}%` : `${pct}%`;
+        els.btnFontReset.style.opacity = state.instAutoFit ? '0.55' : '1';
+      }
+
+      function autoFitInstructions() {
+        if (!state.instAutoFit) return;
+        if (!state.instructionsMarkdown.trim()) return;
+        const body = els.instructionsBody;
+        if (!body || body.clientHeight <= 0 || body.clientWidth <= 0) return;
+
+        let lo = 0.55;
+        let hi = 2.4;
+        let best = lo;
+
+        for (let iter = 0; iter < 12; iter++) {
+          const mid = (lo + hi) / 2;
+          document.documentElement.style.setProperty('--inst-scale', mid.toFixed(3));
+          if (body.scrollHeight <= body.clientHeight + 1 && body.scrollWidth <= body.clientWidth + 1) {
+            best = mid;
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+
+        state.instScale = Math.round(best * 100) / 100;
+        document.documentElement.style.setProperty('--inst-scale', String(state.instScale));
+        updateScaleReadout();
+      }
+
+      function scheduleAutoFit() {
+        if (!state.instAutoFit) return;
+        if (fitRafId !== null) cancelAnimationFrame(fitRafId);
+        fitRafId = requestAnimationFrame(() => {
+          fitRafId = null;
+          autoFitInstructions();
+        });
+      }
+
       function renderInstructions() {
         const hasMd = state.instructionsMarkdown.trim().length > 0;
         els.stage.classList.toggle('no-instructions', !hasMd);
@@ -1452,6 +1499,7 @@
         els.instructionsBody.replaceChildren();
         if (hasMd) {
           els.instructionsBody.appendChild(renderMarkdownToFragment(state.instructionsMarkdown));
+          scheduleAutoFit();
         }
       }
 
@@ -1460,11 +1508,12 @@
         document.documentElement.style.setProperty('--split-left', `${state.splitLeftPct}%`);
         document.documentElement.style.setProperty('--inst-scale', String(state.instScale));
         els.splitter.setAttribute('aria-valuenow', String(Math.round(state.splitLeftPct)));
-        els.scaleReadout.textContent = `${Math.round(state.instScale * 100)}%`;
+        updateScaleReadout();
         els.btnTheme.textContent = state.theme === 'dark' ? '☀ Bright Room' : '☾ Dark Room';
         els.examTitle.textContent = state.title || 'Written Exam';
         document.title = state.title ? `${state.title} — Exam Timer` : 'Exam Timer';
         renderTimer();
+        scheduleAutoFit();
       }
 
       function updateDockButtons() {
@@ -1798,8 +1847,15 @@
         }
 
         if (meta.instructionsScale) {
-          const sc = parseFloat(meta.instructionsScale);
-          if (!Number.isNaN(sc)) state.instScale = clamp(sc, 0.7, 2.2);
+          if (String(meta.instructionsScale).trim().toLowerCase() === 'auto') {
+            state.instAutoFit = true;
+          } else {
+            const sc = parseFloat(meta.instructionsScale);
+            if (!Number.isNaN(sc)) {
+              state.instAutoFit = false;
+              state.instScale = clamp(sc, 0.55, 2.6);
+            }
+          }
         }
 
         if (Array.isArray(meta.indicators) && meta.indicators.length > 0) {
@@ -1992,7 +2048,8 @@
       });
 
       function adjustInstScale(delta) {
-        state.instScale = clamp(Math.round((state.instScale + delta) * 100) / 100, 0.7, 2.2);
+        state.instAutoFit = false;
+        state.instScale = clamp(Math.round((state.instScale + delta) * 100) / 100, 0.55, 2.6);
         applyLayoutAndTheme();
         savePrefs();
       }
@@ -2000,10 +2057,16 @@
       els.btnFontDec.addEventListener('click', () => adjustInstScale(-0.1));
       els.btnFontInc.addEventListener('click', () => adjustInstScale(0.1));
       els.btnFontReset.addEventListener('click', () => {
-        state.instScale = 1.0;
-        applyLayoutAndTheme();
+        state.instAutoFit = true;
+        scheduleAutoFit();
         savePrefs();
       });
+
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => scheduleAutoFit()).observe(els.instructionsBody);
+      } else {
+        window.addEventListener('resize', scheduleAutoFit);
+      }
 
       els.fileInput.addEventListener('change', (e) => {
         const file = e.target.files?.[0];

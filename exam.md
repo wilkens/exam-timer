@@ -4,7 +4,7 @@ duration: 150m
 theme: dark
 instructionsTitle: Exam Instructions
 instructionsWidth: 44
-instructionsScale: 1.0
+instructionsScale: auto
 indicators:
   - id: bathroom
     label: Restroom

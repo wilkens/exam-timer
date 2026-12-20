@@ -24,7 +24,7 @@ duration: 90m          # Also accepts 1h30m, 01:30:00, or bare minutes (90)
 theme: dark            # dark | light
 instructionsTitle: Exam Instructions
 instructionsWidth: 44  # Initial right-pane width % (28–72)
-instructionsScale: 1.0 # Initial text scale (0.7–2.2)
+instructionsScale: auto # auto (fill space) or explicit scale (0.55–2.6)
 indicators:
   - label: Restroom
     sub: 1 student at a time
