@@ -2,6 +2,8 @@
 
 A zero-install, single-file web app (`index.html`) for projecting a countdown timer, live exam status indicators, and Markdown instructions during a written exam.
 
+**Live version:** A hosted version is available on GitHub Pages at [https://wilkens.github.io/exam-timer/](https://wilkens.github.io/exam-timer/).
+
 ## Quick Start
 
 ### Option 1: Open Locally (`File > Open`)
