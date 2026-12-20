@@ -1475,7 +1475,7 @@
         for (let iter = 0; iter < 12; iter++) {
           const mid = (lo + hi) / 2;
           document.documentElement.style.setProperty('--inst-scale', mid.toFixed(3));
-          if (body.scrollHeight <= body.clientHeight - 2 && body.scrollWidth <= body.clientWidth) {
+          if (body.scrollHeight <= body.clientHeight && body.scrollWidth <= body.clientWidth) {
             best = mid;
             lo = mid;
           } else {
