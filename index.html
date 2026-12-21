@@ -930,8 +930,8 @@
         <button id="btn-plus-5" type="button" class="dock-btn" title="Add 5 minutes">+5m</button>
       </div>
 
-      <div class="dock-hint" aria-hidden="true">
-        Space: Start/Pause · 1–9: Indicators · [ / ]: Text size · T: Theme · F: Fullscreen
+      <div id="dock-hint" class="dock-hint" aria-live="polite">
+        Space ×2: Start/Pause · 1–9: Indicators · [ / ]: Text size · T: Theme · F: Fullscreen
       </div>
 
       <div class="dock-group">
@@ -2175,6 +2175,21 @@
       });
 
       // Keyboard shortcuts (ignored when typing in inputs or dialog is open)
+      const DEFAULT_DOCK_HINT = 'Space ×2: Start/Pause · 1–9: Indicators · [ / ]: Text size · T: Theme · F: Fullscreen';
+      const dockHintEl = $('dock-hint');
+      let lastSpaceTap = 0;
+      let spaceHintTimer = null;
+
+      function resetSpaceHint() {
+        clearTimeout(spaceHintTimer);
+        spaceHintTimer = null;
+        if (dockHintEl) {
+          dockHintEl.textContent = DEFAULT_DOCK_HINT;
+          dockHintEl.style.color = '';
+          dockHintEl.style.fontWeight = '';
+        }
+      }
+
       window.addEventListener('keydown', (e) => {
         if (els.setupDialog.open) return;
         const tag = document.activeElement?.tagName;
@@ -2182,7 +2197,29 @@
 
         if (e.code === 'Space') {
           e.preventDefault();
-          toggleStartPause();
+          if (e.repeat) return; // Ignore held-down Spacebar key repeats
+          const now = Date.now();
+          if (now - lastSpaceTap <= 600) {
+            lastSpaceTap = 0;
+            resetSpaceHint();
+            toggleStartPause();
+          } else {
+            lastSpaceTap = now;
+            wakeDock();
+            const action = state.running
+              ? 'pause'
+              : (getRemainingMs() < state.totalMs ? 'resume' : 'start');
+            if (dockHintEl) {
+              dockHintEl.textContent = `Press Space again to ${action}`;
+              dockHintEl.style.color = 'var(--text)';
+              dockHintEl.style.fontWeight = '600';
+            }
+            clearTimeout(spaceHintTimer);
+            spaceHintTimer = setTimeout(() => {
+              lastSpaceTap = 0;
+              resetSpaceHint();
+            }, 900);
+          }
         } else if (e.key >= '1' && e.key <= '9') {
           const idx = Number(e.key) - 1;
           if (idx < state.indicators.length) {

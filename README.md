@@ -48,7 +48,7 @@ Available icons: `check`, `lock`, `tray`, `ban`, `hand`, `info`, `warn`, `dot`.
 
 | Key | Action |
 | --- | --- |
-| `Space` | Start / Pause timer |
+| `Space` (double-tap) | Start / Pause timer |
 | `1`–`9` | Cycle status indicator 1–9 |
 | `[` / `]` | Decrease / Increase instructions text size |
 | `T` | Toggle Dark Room / Bright Room theme |
